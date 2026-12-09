@@ -1,21 +1,15 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../app.dart';
 import '../models/daily_usage.dart';
 import '../models/short_platform.dart';
 import '../services/daily_limit_store.dart';
+import '../services/native_guard.dart';
+import '../widgets/earned_time_card.dart';
 import '../widgets/platform_card.dart';
-import 'platform_browser_screen.dart';
-
-const _shortFormPlatforms = [
-  ShortPlatform.tiktok,
-  ShortPlatform.instagramReels,
-  ShortPlatform.youtubeShorts,
-];
-
-const _longFormPlatforms = [ShortPlatform.youtubeLong];
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -25,32 +19,67 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  final DailyLimitStore _store = DailyLimitStore();
+  final DailyLimitStore _store = DailyLimitStore.instance;
   DailyUsage? _usage;
   String? _loadError;
+  bool _accessibilityEnabled = false;
   Timer? _midnightRefresh;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _store.setUid(FirebaseAuth.instance.currentUser?.uid);
+    NativeGuard.onUsageChanged(_handleNativeSnapshot);
     _refreshUsage();
+    _refreshAccessibilityState();
     _scheduleMidnightRefresh();
-  }
-
-  @override
-  void dispose() {
-    _midnightRefresh?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _refreshUsage();
+      _refreshAccessibilityState();
       _scheduleMidnightRefresh();
     }
+  }
+
+  @override
+  void dispose() {
+    _midnightRefresh?.cancel();
+    _accessibilitySubscription?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> _handleNativeSnapshot(Map<String, dynamic> snapshot) async {
+    try {
+      await _store.syncFromNative(snapshot);
+      await _refreshUsage();
+    } catch (_) {
+      // The next sync attempt merges both sides again.
+    }
+  }
+
+  Future<void> _refreshUsage() async {
+    try {
+      final usage = await _store.loadUsage();
+      if (!mounted) return;
+      setState(() {
+        _usage = usage;
+        _loadError = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadError = 'تعذر تحميل بياناتك. حاول مجددًا.');
+    }
+  }
+
+  Future<void> _refreshAccessibilityState() async {
+    final enabled = await NativeGuard.isAccessibilityEnabled();
+    if (!mounted) return;
+    setState(() => _accessibilityEnabled = enabled);
   }
 
   void _scheduleMidnightRefresh() {
@@ -64,29 +93,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _refreshUsage() async {
-    try {
-      final usage = await _store.loadUsage();
-      if (!mounted) return;
-      setState(() {
-        _usage = usage;
-        _loadError = null;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _loadError = 'تعذر تحميل بياناتك. حاول مجددًا.';
-      });
-    }
-  }
-
-  Future<void> _openPlatform(ShortPlatform platform) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => PlatformBrowserScreen(platform: platform)),
-    );
-    await _refreshUsage();
-  }
-
   @override
   Widget build(BuildContext context) {
     final usage = _usage;
@@ -95,7 +101,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return Scaffold(
         body: Center(
           child: _loadError == null
-              ? const CircularProgressIndicator(color: ShortsGuardApp.forest)
+              ? const CircularProgressIndicator(color: PymColors.forest)
               : Padding(
                   padding: const EdgeInsets.all(28),
                   child: Column(
@@ -124,56 +130,52 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     return Scaffold(
+      appBar: AppBar(title: const Text('PYM')),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _refreshUsage,
-          color: ShortsGuardApp.forest,
+          color: PymColors.forest,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 40),
             children: [
-              const _Header(),
-              const SizedBox(height: 28),
+              EarnedTimeCard(usage: usage),
+              const SizedBox(height: 18),
+              _AccessibilityCard(
+                isEnabled: _accessibilityEnabled,
+                onOpenSettings: () async {
+                  await NativeGuard.openAccessibilitySettings();
+                  await Future<void>.delayed(const Duration(seconds: 1));
+                  await _refreshAccessibilityState();
+                },
+              ),
+              const SizedBox(height: 24),
               const Text(
-                'اختر منصة لتبدأ المشاهدة',
+                'حدود اليوم',
                 style: TextStyle(
-                  color: ShortsGuardApp.ink,
+                  color: PymColors.ink,
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 6),
               const Text(
-                'كل فيديو تمرّره يُحتسب تلقائيًا من حد اليوم.',
+                'افتح التطبيق من هاتفك وستُحتسب الفيديوهات تلقائيًا من الحد اليومي.',
                 style: TextStyle(color: Color(0xFF68736D), height: 1.5),
               ),
-              const SizedBox(height: 20),
-              const _SectionTitle('الفيديوهات القصيرة'),
-              const SizedBox(height: 12),
-              for (final platform in _shortFormPlatforms) ...[
+              const SizedBox(height: 18),
+              for (final platform in ShortPlatform.values) ...[
                 PlatformCard(
                   platform: platform,
                   usage: usage,
-                  onOpen: () => _openPlatform(platform),
-                  onReset: _refreshUsage,
-                ),
-                const SizedBox(height: 12),
-              ],
-              const SizedBox(height: 12),
-              const _SectionTitle('الفيديوهات الطويلة'),
-              const SizedBox(height: 12),
-              for (final platform in _longFormPlatforms) ...[
-                PlatformCard(
-                  platform: platform,
-                  usage: usage,
-                  onOpen: () => _openPlatform(platform),
+                  onOpen: () {},
                   onReset: _refreshUsage,
                 ),
                 const SizedBox(height: 12),
               ],
               const SizedBox(height: 12),
               const Text(
-                'تُحفظ أرقامك على هذا الجهاز، ويتجدد الحد عند منتصف الليل.',
+                'تُحفظ أرقامك في حسابك السحابي، ويتجدد الحد عند منتصف الليل.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Color(0xFF7C867F),
@@ -189,53 +191,73 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.title);
+class _AccessibilityCard extends StatelessWidget {
+  const _AccessibilityCard({required this.isEnabled, required this.onOpenSettings});
 
-  final String title;
+  final bool isEnabled;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: const TextStyle(
-        color: Color(0xFF7C867F),
-        fontSize: 13,
-        fontWeight: FontWeight.w700,
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE7EAE4)),
       ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: ShortsGuardApp.forest,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Icon(Icons.spa_outlined, color: Colors.white),
-        ),
-        const SizedBox(width: 12),
-        const Expanded(
-          child: Text(
-            'PYM',
-            style: TextStyle(
-              color: ShortsGuardApp.ink,
-              fontSize: 22,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.5,
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: (isEnabled ? const Color(0xFF246A55) : const Color(0xFF9B443B))
+                  .withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(
+              isEnabled ? Icons.visibility_rounded : Icons.visibility_off_rounded,
+              color: isEnabled ? const Color(0xFF246A55) : const Color(0xFF9B443B),
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'إذن إمكانية الوصول',
+                  style: TextStyle(
+                    color: PymColors.ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  isEnabled
+                      ? 'مفعّل. تتم مراقبة الفيديوهات تلقائيًا.'
+                      : 'غير مفعّل. فعّله ليعمل العداد داخل التطبيقات.',
+                  style: const TextStyle(
+                    color: Color(0xFF68736D),
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: isEnabled ? null : onOpenSettings,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+            ),
+            child: Text(isEnabled ? 'مفعّل' : 'تفعيل'),
+          ),
+        ],
+      ),
     );
   }
 }

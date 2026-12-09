@@ -1,13 +1,17 @@
 import 'short_platform.dart';
 
 class DailyUsage {
-  const DailyUsage({required this.dayKey, required this.viewedIds});
+  const DailyUsage({
+    required this.dayKey,
+    required this.counts,
+    this.blockedAttempts = 0,
+  });
 
-  factory DailyUsage.today() =>
-      DailyUsage(dayKey: todayKey(), viewedIds: const {});
+  factory DailyUsage.today() => DailyUsage(dayKey: todayKey(), counts: const {});
 
   final String dayKey;
-  final Map<String, List<String>> viewedIds;
+  final Map<String, int> counts;
+  final int blockedAttempts;
 
   static String todayKey([DateTime? date]) {
     final now = date ?? DateTime.now();
@@ -22,37 +26,70 @@ class DailyUsage {
     return nextMidnight.difference(current);
   }
 
-  int countFor(ShortPlatform platform) => viewedIds[platform.name]?.length ?? 0;
+  int countFor(ShortPlatform platform) => counts[platform.name] ?? 0;
 
   int remainingFor(ShortPlatform platform) =>
       (platform.dailyLimit - countFor(platform)).clamp(0, platform.dailyLimit);
 
-  bool hasViewed(ShortPlatform platform, String viewId) =>
-      viewedIds[platform.name]?.contains(viewId) ?? false;
+  int get estimatedWatchedMinutes => ShortPlatform.values.fold(
+    0,
+    (total, platform) => total + countFor(platform) * platform.estimatedMinutes,
+  );
 
-  DailyUsage withView(ShortPlatform platform, String viewId) {
-    final updated = {
-      for (final entry in viewedIds.entries)
-        entry.key: List<String>.of(entry.value),
+  int get earnedMinutes =>
+      blockedAttempts * 8 + (90 - estimatedWatchedMinutes).clamp(0, 90);
+
+  DailyUsage withView(ShortPlatform platform) => DailyUsage(
+    dayKey: dayKey,
+    counts: {
+      ...counts,
+      platform.name: countFor(platform) + 1,
+    },
+    blockedAttempts: blockedAttempts,
+  );
+
+  DailyUsage withBlockedAttempt() => DailyUsage(
+    dayKey: dayKey,
+    counts: counts,
+    blockedAttempts: blockedAttempts + 1,
+  );
+
+  DailyUsage setCount(ShortPlatform platform, int value) => DailyUsage(
+    dayKey: dayKey,
+    counts: {...counts, platform.name: value},
+    blockedAttempts: blockedAttempts,
+  );
+
+  DailyUsage merge(DailyUsage other) {
+    final mergedCounts = <String, int>{
+      for (final platform in ShortPlatform.values)
+        platform.name:
+            countFor(platform).clamp(0, platform.dailyLimit) >=
+                other.countFor(platform).clamp(0, platform.dailyLimit)
+            ? countFor(platform)
+            : other.countFor(platform),
     };
-    updated.update(
-      platform.name,
-      (ids) => [...ids, viewId],
-      ifAbsent: () => [viewId],
-    );
-    return DailyUsage(dayKey: dayKey, viewedIds: updated);
-  }
-
-  factory DailyUsage.fromJson(Map<String, dynamic> json) {
-    final rawViews = json['viewedIds'] as Map<String, dynamic>;
     return DailyUsage(
-      dayKey: json['dayKey'] as String,
-      viewedIds: rawViews.map(
-        (platform, ids) =>
-            MapEntry(platform, (ids as List<dynamic>).cast<String>()),
-      ),
+      dayKey: dayKey,
+      counts: mergedCounts,
+      blockedAttempts:
+          blockedAttempts > other.blockedAttempts
+          ? blockedAttempts
+          : other.blockedAttempts,
     );
   }
 
-  Map<String, Object?> toJson() => {'dayKey': dayKey, 'viewedIds': viewedIds};
+  factory DailyUsage.fromJson(Map<String, dynamic> json) => DailyUsage(
+    dayKey: json['dayKey'] as String,
+    counts: (json['counts'] as Map<String, dynamic>).map(
+      (platform, count) => MapEntry(platform, (count as num).toInt()),
+    ),
+    blockedAttempts: (json['blockedAttempts'] as num?)?.toInt() ?? 0,
+  );
+
+  Map<String, Object?> toJson() => {
+    'dayKey': dayKey,
+    'counts': counts,
+    'blockedAttempts': blockedAttempts,
+  };
 }

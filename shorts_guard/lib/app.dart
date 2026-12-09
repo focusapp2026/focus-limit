@@ -1,18 +1,22 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'screens/auth_gate.dart';
 import 'screens/home_screen.dart';
 
-class ShortsGuardApp extends StatelessWidget {
-  const ShortsGuardApp({super.key});
+class PymColors {
+  static const ink = Color(0xFF18231F);
+  static const forest = Color(0xFF1E5B48);
+  static const canvas = Color(0xFFF4F5EF);
+}
 
-  static const Color ink = Color(0xFF18231F);
-  static const Color forest = Color(0xFF1E5B48);
-  static const Color canvas = Color(0xFFF4F5EF);
+class PymApp extends StatelessWidget {
+  const PymApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: forest,
+      seedColor: PymColors.forest,
       brightness: Brightness.light,
       surface: Colors.white,
     );
@@ -24,17 +28,17 @@ class ShortsGuardApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: scheme,
-        scaffoldBackgroundColor: canvas,
+        scaffoldBackgroundColor: PymColors.canvas,
         fontFamily: 'Roboto',
         appBarTheme: const AppBarTheme(
-          backgroundColor: canvas,
-          foregroundColor: ink,
+          backgroundColor: PymColors.canvas,
+          foregroundColor: PymColors.ink,
           centerTitle: false,
           elevation: 0,
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            backgroundColor: forest,
+            backgroundColor: PymColors.forest,
             foregroundColor: Colors.white,
             minimumSize: const Size(0, 48),
             shape: RoundedRectangleBorder(
@@ -55,7 +59,7 @@ class ShortsGuardApp extends StatelessWidget {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: forest, width: 1.5),
+            borderSide: const BorderSide(color: PymColors.forest, width: 1.5),
           ),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
@@ -67,7 +71,20 @@ class ShortsGuardApp extends StatelessWidget {
         textDirection: TextDirection.rtl,
         child: child ?? const SizedBox.shrink(),
       ),
-      home: const HomeScreen(),
+      home: StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Scaffold(
+              body: Center(
+                child: CircularProgressIndicator(color: PymColors.forest),
+              ),
+            );
+          }
+          final user = snapshot.data;
+          return user == null ? const AuthGate() : const HomeScreen();
+        },
+      ),
     );
   }
 }

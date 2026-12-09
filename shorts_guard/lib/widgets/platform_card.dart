@@ -64,7 +64,7 @@ class PlatformCard extends StatelessWidget {
                     Text(
                       isLocked
                           ? 'مغلق حتى الغد'
-                          : 'باقي $remaining من ${platform.dailyLimit} ${platform.isLong ? 'فيديوهات طويلة' : 'فيديوهات'} اليوم',
+                          : 'باقي $remaining من ${platform.dailyLimit} فيديوهات اليوم',
                       style: TextStyle(
                         color: isLocked
                             ? const Color(0xFF9B443B)
