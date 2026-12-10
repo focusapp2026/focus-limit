@@ -45,7 +45,7 @@ class _AuthGateState extends State<AuthGate> {
     } on FirebaseAuthException catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = _messageFor(error.code);
+         _error = '${_messageFor(error.code)} (${error.code}: ${error.message ?? ""})';
         _isBusy = false;
       });
       return;
