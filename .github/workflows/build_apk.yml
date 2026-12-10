@@ -22,9 +22,9 @@ jobs:
         run: |
           cd shorts_guard
           sed -i '/_accessibilitySubscription/d' lib/screens/home_screen.dart
+                   sed -i 's/catch (_)/catch (e)/g' lib/screens/*.dart
+          sed -i 's/on Exception {/on Exception catch (e) {/g' lib/screens/*.dart
           sed -i 's/حدث خطأ غير متوقع\. حاول مرة أخرى\./خطأ: ${e.toString()}/g' lib/screens/*.dart
-          sed -i 's/حدث خطأ غير متوقع/خطأ: ${e.toString()}/g' lib/services/*.dart 2>/dev/null || true
-
           mkdir -p /tmp/pym_backup
           cp -r android/app/src/main/res/xml /tmp/pym_backup/ 2>/dev/null || true
           cp android/app/src/main/AndroidManifest.xml /tmp/pym_backup/ 2>/dev/null || true
