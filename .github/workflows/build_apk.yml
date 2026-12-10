@@ -1,0 +1,95 @@
+name: Build PYM Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Prepare and Fix PYM Project
+        run: |
+          cd shorts_guard
+          sed -i '/_accessibilitySubscription/d' lib/screens/home_screen.dart
+          sed -i 's/حدث خطأ غير متوقع\. حاول مرة أخرى\./خطأ: ${e.toString()}/g' lib/screens/*.dart
+          sed -i 's/حدث خطأ غير متوقع/خطأ: ${e.toString()}/g' lib/services/*.dart 2>/dev/null || true
+
+          mkdir -p /tmp/pym_backup
+          cp -r android/app/src/main/res/xml /tmp/pym_backup/ 2>/dev/null || true
+          cp android/app/src/main/AndroidManifest.xml /tmp/pym_backup/ 2>/dev/null || true
+
+          rm -rf android
+          flutter create --platforms=android .
+
+          cp google-services.json android/app/ 2>/dev/null || true
+          cp -r /tmp/pym_backup/xml android/app/src/main/res/ 2>/dev/null || true
+          cp /tmp/pym_backup/AndroidManifest.xml android/app/src/main/ 2>/dev/null || true
+          sed -i 's/android:label="[^"]*"/android:label="PYM"/g' android/app/src/main/AndroidManifest.xml
+
+          mkdir -p android/app/src/main/res/values
+          cat << 'EOF' > android/app/src/main/res/values/strings.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">PYM</string>
+              <string name="accessibility_service_description">تطبيق PYM لمراقبة وقت مشاهدة الفيديوهات القصيرة والطويلة وحماية تركيزك</string>
+          </resources>
+          EOF
+
+          mkdir -p android/app/src/main/kotlin/com/example/shorts_guard
+          cat << 'EOF' > android/app/src/main/kotlin/com/example/shorts_guard/PymGuardService.kt
+          package com.example.shorts_guard
+
+          import android.accessibilityservice.AccessibilityService
+          import android.view.accessibility.AccessibilityEvent
+
+          class PymGuardService : AccessibilityService() {
+              override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+                  val pkg = event?.packageName?.toString() ?: return
+                  if (pkg == "com.zhiliaoapp.musically" || pkg == "com.ss.android.ugc.trill" || pkg == "com.instagram.android" || pkg == "com.google.android.youtube") {
+                      val prefs = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+                      val isLocked = prefs.getBoolean("flutter.is_locked_$pkg", false)
+                      if (isLocked) {
+                          performGlobalAction(GLOBAL_ACTION_HOME)
+                      }
+                  }
+              }
+
+              override fun onInterrupt() {}
+          }
+          EOF
+
+          pip3 install Pillow
+          python3 -c "
+          import glob
+          from PIL import Image, ImageOps
+          for path in glob.glob('android/app/src/main/res/mipmap-*/ic_launcher.png'):
+              img = Image.open(path).convert('RGBA')
+              r, g, b, a = img.split()
+              gray = ImageOps.grayscale(img)
+              green_img = ImageOps.colorize(gray, black='#10382B', white='#9AD5B4').convert('RGBA')
+              green_img.putalpha(a)
+              green_img.save(path)
+          "
+
+      - name: Build Debug APK
+        run: |
+          cd shorts_guard
+          flutter pub get
+          flutter build apk --debug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PYM-App-Debug
+          path: shorts_guard/build/app/outputs/flutter-apk/app-debug.apk
