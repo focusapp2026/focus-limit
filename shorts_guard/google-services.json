@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "561742718112",
+    "project_id": "pym-2577a",
+    "storage_bucket": "pym-2577a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:561742718112:android:7e6303445cd82d265c15c5",
+        "android_client_info": {
+          "package_name": "com.example.shorts_guard"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJa21yjFtzn7EdOUQH0AWO0-n-FLod3C0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
