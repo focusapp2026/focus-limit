@@ -73,7 +73,7 @@ class DailyLimitStore {
     }
     final nativeBlocked = (snapshot['blockedAttempts'] as num?)?.toInt() ?? 0;
     if (nativeBlocked > usage.blockedAttempts) {
-      usage = usage.withBlockedAttempt();
+      usage = usage.setBlockedAttempts(nativeBlocked);
     }
 
     await _save(preferences, usage);
