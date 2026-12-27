@@ -38,6 +38,17 @@ class MainActivity : FlutterActivity() {
                     startActivity(intent)
                     result.success(null)
                 }
+                "openPlatform" -> {
+                    val targetPackage = call.argument<String>("packageName")
+                    val launchIntent = targetPackage?.let(packageManager::getLaunchIntentForPackage)
+                    if (launchIntent == null) {
+                        result.success(false)
+                    } else {
+                        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(launchIntent)
+                        result.success(true)
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -46,6 +57,7 @@ class MainActivity : FlutterActivity() {
             object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
                     stateSink = events
+                    com.example.shortsguard.PymGuardService.instance?.emitCurrentState()
                 }
 
                 override fun onCancel(arguments: Any?) {
