@@ -24,13 +24,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String? _loadError;
   bool _accessibilityEnabled = false;
   Timer? _midnightRefresh;
+  StreamSubscription<dynamic>? _accessibilitySubscription;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _store.setUid(FirebaseAuth.instance.currentUser?.uid);
-    NativeGuard.onUsageChanged(_handleNativeSnapshot);
+    _accessibilitySubscription = NativeGuard.onUsageChanged(_handleNativeSnapshot);
     _refreshUsage();
     _refreshAccessibilityState();
     _scheduleMidnightRefresh();
