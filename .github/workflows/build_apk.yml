@@ -76,16 +76,19 @@ jobs:
           storeFile=upload-keystore.jks
           EOF
 
-          cat << 'EOF' >> android/app/build.gradle.kts
+          python3 -c '
+          with open("android/app/build.gradle.kts", "r") as f:
+              content = f.read()
 
-          val keystoreProperties = java.util.Properties()
+          props_code = """val keystoreProperties = java.util.Properties()
           val keystorePropertiesFile = rootProject.file("key.properties")
           if (keystorePropertiesFile.exists()) {
               keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
           }
 
-          android {
-              signingConfigs {
+          android {"""
+
+          signing_code = """signingConfigs {
                   create("release") {
                       keyAlias = keystoreProperties.getProperty("keyAlias")
                       keyPassword = keystoreProperties.getProperty("keyPassword")
@@ -93,13 +96,15 @@ jobs:
                       storePassword = keystoreProperties.getProperty("storePassword")
                   }
               }
-              buildTypes {
-                  getByName("release") {
-                      signingConfig = signingConfigs.getByName("release")
-                  }
-              }
-          }
-          EOF
+              buildTypes {"""
+
+          content = content.replace("android {", props_code, 1)
+          content = content.replace("buildTypes {", signing_code, 1)
+          content = content.replace("signingConfig = signingConfigs.getByName(\"debug\")", "signingConfig = signingConfigs.getByName(\"release\")")
+
+          with open("android/app/build.gradle.kts", "w") as f:
+              f.write(content)
+          '
 
           pip3 install Pillow
           python3 -c "
