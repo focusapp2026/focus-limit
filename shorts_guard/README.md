@@ -1,65 +1,42 @@
-# مساحة
+# PYM
 
-تطبيق Flutter يساعد على تنظيم مشاهدة الفيديوهات القصيرة داخل التطبيق:
+تطبيق Flutter لإدارة حدود يومية لمشاهدة الفيديوهات عبر تطبيقات Android المدعومة.
 
-- حد يومي ثابت: 5 فيديوهات TikTok و2 فيديو YouTube.
-- إضافة روابط فيديو مباشرة وتشغيلها داخل التطبيق.
-- حفظ قائمة الفيديوهات والرصيد محليًا على الجهاز.
-- تجديد الرصيد حسب تاريخ الجهاز عند منتصف الليل.
-- إيقاف فتح الفيديوهات الجديدة عند انتهاء حد المنصة.
+## ما الذي يفعله الإصدار الحالي؟
 
-## التشغيل على أندرويد
+- يراقب أحداث التمرير في TikTok وInstagram وYouTube عبر خدمة Android Accessibility بعد تفعيلها يدوياً.
+- يطبق حداً يومياً قدره 5 أحداث لـ TikTok وInstagram Reels وYouTube Shorts، وحدثين لفئة YouTube العادية.
+- يعرض العدادات والمحاولات المحظورة والوقت المكتسب داخل التطبيق.
+- يحفظ بيانات اليوم محلياً، ويحاول مزامنتها مع Firestore عند تسجيل الدخول.
+- يفتح تطبيق المنصة المثبتة عند الضغط على بطاقتها.
 
-1. ثبّت Flutter وAndroid Studio على جهازك، ثم افتح Android Studio وثبّت Android SDK.
-2. وصّل هاتف أندرويد مع تفعيل USB debugging، أو شغّل محاكيًا من Android Studio.
-3. من مجلد المشروع نفّذ:
+> ملاحظة: يعتمد تمييز YouTube Shorts على مؤشرات Shorts/Reel في شجرة واجهة YouTube، وقد تختلف باختلاف إصدار التطبيق واللغة. أحداث التمرير ليست دليلاً مثالياً على بدء فيديو جديد؛ لذا يجب اختبار العد على إصدارات التطبيقات المستهدفة قبل الاعتماد عليه. لا تضمن خدمة إمكانية الوصول منع كل طرق فتح المحتوى.
 
-   ```bash
-   cd apps/shorts_guard
-   flutter pub get
-   flutter run
-   ```
+## التشغيل على Android
 
-## التشغيل على آيفون
-
-يتطلب بناء نسخة iPhone جهاز Mac عليه Xcode. بعد فتح المشروع على جهاز Mac:
+يتطلب Flutter SDK وAndroid SDK:
 
 ```bash
-cd apps/shorts_guard
+cd shorts_guard
 flutter pub get
-cd ios
-pod install
-cd ..
+flutter analyze
+flutter test
 flutter run
 ```
 
-في هذه البيئة لا يتوفر Android SDK أو Xcode، لذلك يلزم إكمال تشغيل الجهاز من جهازك المحلي. ملفات Android وiOS الأساسية موجودة في المشروع.
+فعّل خدمة PYM من إعدادات إمكانية الوصول في الهاتف. يلزم تثبيت تطبيقات المنصات حتى تعمل أزرار فتحها.
 
-## معاينة واجهة الويب
+## بناء إصدار Google Play
 
-تُستخدم نسخة الويب للمعاينة وتجربة القائمة والعدادات. مشغّل الفيديو في المعاينة يعرض الفيديو داخل إطار متصفح، بينما إصدار الهاتف الأصلي يتضمن متابعة تشغيل الفيديوهات الإضافية داخل مشغّل YouTube.
+يستخدم سير العمل في `.github/workflows/build_apk.yml` مفتاح توقيع محفوظاً في GitHub Actions Secrets. أنشئ مفتاح رفع خاصاً بالتطبيق واحتفظ بنسخة احتياطية آمنة منه، ثم أضف الأسرار التالية إلى إعدادات المستودع:
 
-في Replit، افتح نافذة Preview واختر المنفذ `5173` من قائمة المنافذ إذا ظهرت صفحة فارغة على العنوان الرئيسي.
+- `ANDROID_KEYSTORE_BASE64`: محتوى ملف JKS بعد تحويله إلى Base64.
+- `ANDROID_KEY_ALIAS`: اسم المفتاح داخل JKS.
+- `ANDROID_KEY_PASSWORD`: كلمة مرور المفتاح.
+- `ANDROID_STORE_PASSWORD`: كلمة مرور ملف JKS.
 
-## إضافة فيديو
+لا ترفع ملف JKS أو كلمات المرور إلى Git. إذا سبق استخدام بيانات اعتماد مكشوفة في إصدار منشور، فقم بتدويرها وفق إجراءات إدارة مفاتيح Google Play.
 
-افتح التطبيق، اضغط «إضافة فيديو»، ثم الصق رابط TikTok أو YouTube. يقبل TikTok رابط الفيديو الكامل الذي يحتوي على `/video/`، ويقبل YouTube روابط المشاهدة وShorts و`youtu.be`.
+## حدود المنصات
 
-يُخصم الفيديو من الرصيد عند فتحه داخل التطبيق. يُحتسب كل فيديو جديد يبدأ داخل مشغّل YouTube أيضًا؛ إذا لم يكن الفيديو متاحًا للتضمين فقد يعرض المشغّل رسالة خطأ. روابط TikTok المختصرة مثل `vm.tiktok.com` غير مدعومة حاليًا.
-
-## حدود النسخة الحالية
-
-هذا التطبيق لا يراقب ولا يغلق تطبيقَي TikTok أو YouTube المثبّتين على الهاتف. حدوده تنطبق على الفيديوهات التي تُفتح من قائمة التطبيق فقط. كما أن التخزين محلي، ويمكن تجاوزه بتغيير تاريخ الجهاز أو حذف بيانات التطبيق؛ هذه النسخة أداة مساعدة ذاتية وليست قفلًا parental أو حماية لا يمكن تجاوزها.
-
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+خدمة Accessibility هذه مخصصة حالياً لـ Android. نسخة iOS لا تستطيع مراقبة تطبيقات أخرى بهذه الطريقة؛ لذلك لا توفر سلوك الحظر نفسه.
