@@ -25,10 +25,10 @@ class NativeGuard {
     }
   }
 
-  static void onUsageChanged(
+  static StreamSubscription<dynamic> onUsageChanged(
     Future<void> Function(Map<String, dynamic> snapshot) handler,
   ) {
-    stateStream.receiveBroadcastStream().listen((event) {
+    return stateStream.receiveBroadcastStream().listen((event) {
       if (event is Map) {
         handler(Map<String, dynamic>.from(event));
       }
