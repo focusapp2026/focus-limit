@@ -17,6 +17,20 @@ class NativeGuard {
     }
   }
 
+  static Future<bool> openPlatform(String packageName) async {
+    try {
+      return await _channel.invokeMethod<bool>(
+            'openPlatform',
+            {'packageName': packageName},
+          ) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   static Future<void> openAccessibilitySettings() async {
     try {
       await _channel.invokeMethod<void>('openAccessibilitySettings');
