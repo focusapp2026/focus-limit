@@ -169,7 +169,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 PlatformCard(
                   platform: platform,
                   usage: usage,
-                  onOpen: () {},
+                  onOpen: () async {
+                    final opened = await NativeGuard.openPlatform(
+                      platform.androidPackage,
+                    );
+                    if (!opened && mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('التطبيق غير مثبت أو تعذر فتحه.'),
+                        ),
+                      );
+                    }
+                  },
                   onReset: _refreshUsage,
                 ),
                 const SizedBox(height: 12),
