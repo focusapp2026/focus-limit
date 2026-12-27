@@ -1,4 +1,4 @@
-name: Build PYM PlayStore Release
+name: Build PYM Play Store Release
 
 on:
   workflow_dispatch:
@@ -6,117 +6,55 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/pym-upload-keystore.jks
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
 
       - uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
+          channel: stable
 
-      - name: Prepare Release Project & Keystore
+      - name: Validate signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          cd shorts_guard
-          sed -i '/_accessibilitySubscription/d' lib/screens/home_screen.dart
-          mkdir -p /tmp/pym_backup
-          cp -r android/app/src/main/res/xml /tmp/pym_backup/ 2>/dev/null || true
-          cp android/app/src/main/AndroidManifest.xml /tmp/pym_backup/ 2>/dev/null || true
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_STORE_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          test -s "$ANDROID_KEYSTORE_PATH"
 
-          rm -rf android
-          flutter create --org com.alphaking --project-name shorts_guard --platforms=android .
+      - name: Install dependencies
+        working-directory: shorts_guard
+        run: flutter pub get
 
-          cp -r /tmp/pym_backup/xml android/app/src/main/res/ 2>/dev/null || true
-          cp /tmp/pym_backup/AndroidManifest.xml android/app/src/main/ 2>/dev/null || true
-          sed -i 's/android:label="[^"]*"/android:label="PYM"/g' android/app/src/main/AndroidManifest.xml
-          sed -i 's/com\.example\.shorts_guard/com.alphaking.pym/g' android/app/src/main/AndroidManifest.xml
-          sed -i 's/applicationId = "com\.alphaking\.shorts_guard"/applicationId = "com.alphaking.pym"/g' android/app/build.gradle.kts
-
-          mkdir -p android/app/src/main/res/values
-          cat << 'EOF' > android/app/src/main/res/values/strings.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="app_name">PYM</string>
-              <string name="accessibility_service_description">تطبيق PYM لمراقبة وقت مشاهدة الفيديوهات القصيرة والطويلة وحماية تركيزك</string>
-          </resources>
-          EOF
-
-          mkdir -p android/app/src/main/kotlin/com/alphaking/pym
-          cat << 'EOF' > android/app/src/main/kotlin/com/alphaking/pym/PymGuardService.kt
-          package com.alphaking.pym
-
-          import android.accessibilityservice.AccessibilityService
-          import android.view.accessibility.AccessibilityEvent
-
-          class PymGuardService : AccessibilityService() {
-              override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-                  val pkg = event?.packageName?.toString() ?: return
-                  if (pkg == "com.zhiliaoapp.musically" || pkg == "com.ss.android.ugc.trill" || pkg == "com.instagram.android" || pkg == "com.google.android.youtube") {
-                      val prefs = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
-                      val isLocked = prefs.getBoolean("flutter.is_locked_$pkg", false)
-                      if (isLocked) {
-                          performGlobalAction(GLOBAL_ACTION_HOME)
-                      }
-                  }
-              }
-
-              override fun onInterrupt() {}
-          }
-          EOF
-
-          keytool -genkey -v -keystore android/app/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload -storepass pym2026pass -keypass pym2026pass -dname "CN=AlphaKing, OU=PYM, O=AlphaKing, L=City, S=State, C=IL"
-
-          python3 -c '
-          import re
-          with open("android/app/build.gradle.kts", "r") as f:
-              content = f.read()
-
-          signing_block = """signingConfigs {
-                  create("release") {
-                      keyAlias = "upload"
-                      keyPassword = "pym2026pass"
-                      storeFile = file("upload-keystore.jks")
-                      storePassword = "pym2026pass"
-                  }
-              }
-              buildTypes {"""
-
-          content = content.replace("buildTypes {", signing_block, 1)
-          content = re.sub(r"signingConfig\s*=\s*signingConfigs\.getByName\([\"'\'']debug[\"'\'']\)", "signingConfig = signingConfigs.getByName(\"release\")", content)
-
-          with open("android/app/build.gradle.kts", "w") as f:
-              f.write(content)
-
-          print("=== UPDATED build.gradle.kts ===")
-          print(content)
-          '
-
-          pip3 install Pillow
-          python3 -c "
-          import glob
-          from PIL import Image, ImageOps
-          for path in glob.glob('android/app/src/main/res/mipmap-*/ic_launcher.png'):
-              img = Image.open(path).convert('RGBA')
-              r, g, b, a = img.split()
-              gray = ImageOps.grayscale(img)
-              green_img = ImageOps.colorize(gray, black='#10382B', white='#9AD5B4').convert('RGBA')
-              green_img.putalpha(a)
-              green_img.save(path)
-          "
-
-      - name: Build Signed App Bundle (AAB)
+      - name: Analyze and test
+        working-directory: shorts_guard
         run: |
-          cd shorts_guard
-          flutter pub get
-          flutter build appbundle --release
+          flutter analyze
+          flutter test
 
-      - name: Upload PlayStore Bundle & Keystore
+      - name: Build signed Play Store bundle
+        working-directory: shorts_guard
+        run: flutter build appbundle --release
+
+      - name: Upload Play Store bundle
         uses: actions/upload-artifact@v4
         with:
           name: PYM-PlayStore-Bundle
-          path: |
-            shorts_guard/build/app/outputs/bundle/release/app-release.aab
-            shorts_guard/android/app/upload-keystore.jks
+          path: shorts_guard/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
