@@ -14,6 +14,8 @@ class NativeGuard {
       return await _channel.invokeMethod<bool>('isAccessibilityEnabled') ?? false;
     } on PlatformException {
       return false;
+    } on MissingPluginException {
+      return false;
     }
   }
 
@@ -36,6 +38,8 @@ class NativeGuard {
       await _channel.invokeMethod<void>('openAccessibilitySettings');
     } on PlatformException {
       // The settings screen may be missing on some devices.
+    } on MissingPluginException {
+      // Native Android channels are unavailable on other platforms.
     }
   }
 
