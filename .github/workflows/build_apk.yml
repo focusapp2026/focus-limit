@@ -69,41 +69,29 @@ jobs:
 
           keytool -genkey -v -keystore android/app/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload -storepass pym2026pass -keypass pym2026pass -dname "CN=AlphaKing, OU=PYM, O=AlphaKing, L=City, S=State, C=IL"
 
-          cat << 'EOF' > android/key.properties
-          storePassword=pym2026pass
-          keyPassword=pym2026pass
-          keyAlias=upload
-          storeFile=upload-keystore.jks
-          EOF
-
           python3 -c '
+          import re
           with open("android/app/build.gradle.kts", "r") as f:
               content = f.read()
 
-          props_code = """val keystoreProperties = java.util.Properties()
-          val keystorePropertiesFile = rootProject.file("key.properties")
-          if (keystorePropertiesFile.exists()) {
-              keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
-          }
-
-          android {"""
-
-          signing_code = """signingConfigs {
+          signing_block = """signingConfigs {
                   create("release") {
-                      keyAlias = keystoreProperties.getProperty("keyAlias")
-                      keyPassword = keystoreProperties.getProperty("keyPassword")
-                      storeFile = file(keystoreProperties.getProperty("storeFile"))
-                      storePassword = keystoreProperties.getProperty("storePassword")
+                      keyAlias = "upload"
+                      keyPassword = "pym2026pass"
+                      storeFile = file("upload-keystore.jks")
+                      storePassword = "pym2026pass"
                   }
               }
               buildTypes {"""
 
-          content = content.replace("android {", props_code, 1)
-          content = content.replace("buildTypes {", signing_code, 1)
-          content = content.replace("signingConfig = signingConfigs.getByName(\"debug\")", "signingConfig = signingConfigs.getByName(\"release\")")
+          content = content.replace("buildTypes {", signing_block, 1)
+          content = re.sub(r"signingConfig\s*=\s*signingConfigs\.getByName\([\"'\'']debug[\"'\'']\)", "signingConfig = signingConfigs.getByName(\"release\")", content)
 
           with open("android/app/build.gradle.kts", "w") as f:
               f.write(content)
+
+          print("=== UPDATED build.gradle.kts ===")
+          print(content)
           '
 
           pip3 install Pillow
