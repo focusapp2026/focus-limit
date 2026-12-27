@@ -62,18 +62,23 @@ class DailyUsage {
 
   DailyUsage setCount(ShortPlatform platform, int value) => DailyUsage(
     dayKey: dayKey,
-    counts: {...counts, platform.name: value},
+    counts: {
+      ...counts,
+      platform.name: value.clamp(0, platform.dailyLimit).toInt(),
+    },
     blockedAttempts: blockedAttempts,
   );
 
   DailyUsage merge(DailyUsage other) {
     final mergedCounts = <String, int>{
       for (final platform in ShortPlatform.values)
-        platform.name:
-            countFor(platform).clamp(0, platform.dailyLimit) >=
-                other.countFor(platform).clamp(0, platform.dailyLimit)
-            ? countFor(platform)
-            : other.countFor(platform),
+        platform.name: countFor(platform)
+            .clamp(0, platform.dailyLimit)
+            .toInt() >= other.countFor(platform)
+                .clamp(0, platform.dailyLimit)
+                .toInt()
+            ? countFor(platform).clamp(0, platform.dailyLimit).toInt()
+            : other.countFor(platform).clamp(0, platform.dailyLimit).toInt(),
     };
     return DailyUsage(
       dayKey: dayKey,
