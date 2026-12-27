@@ -23,8 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/.tmp/pym-upload-keystore.jks
-      ANDROID_KEY_ALIAS: pym-upload
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
 
     steps:
@@ -65,6 +65,10 @@ jobs:
             echo "bootstrap=true" >> "$GITHUB_OUTPUT"
           fi
           test -s "$ANDROID_KEYSTORE_PATH"
+
+      - name: Generate missing Android wrapper files
+        working-directory: shorts_guard
+        run: flutter create --platforms=android .
 
       - name: Build signed Play Store bundle
         working-directory: shorts_guard
