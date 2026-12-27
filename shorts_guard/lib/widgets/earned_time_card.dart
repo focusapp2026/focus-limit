@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../app.dart';
 import '../models/daily_usage.dart';
 
 class EarnedTimeCard extends StatelessWidget {
