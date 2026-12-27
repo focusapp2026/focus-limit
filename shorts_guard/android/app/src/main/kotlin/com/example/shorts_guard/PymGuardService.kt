@@ -87,12 +87,18 @@ class PymGuardService : AccessibilityService() {
         while (pending.isNotEmpty() && inspected < MAX_NODES_TO_INSPECT) {
             val node = pending.removeFirst()
             inspected++
-            val marker = listOfNotNull(
+            val resourceMarker = node.viewIdResourceName.orEmpty().lowercase(Locale.ROOT)
+            val labelMarker = listOfNotNull(
                 node.text?.toString(),
                 node.contentDescription?.toString(),
-                node.viewIdResourceName,
             ).joinToString(" ").lowercase(Locale.ROOT)
-            if (marker.contains("shorts") || marker.contains("reel")) return true
+            if (
+                resourceMarker.contains("shorts") ||
+                resourceMarker.contains("reel") ||
+                labelMarker.contains("shorts player") ||
+                labelMarker.contains("shorts video") ||
+                labelMarker.contains("shorts feed")
+            ) return true
             for (index in 0 until node.childCount) {
                 node.getChild(index)?.let(pending::addLast)
             }
