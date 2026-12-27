@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONObject
+import java.util.ArrayDeque
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -31,6 +32,7 @@ class PymGuardService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        todayKey = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(KEY_DAY, "") ?: ""
         resetIfNewDay()
         loadPersistedState()
         emitCurrentState()
