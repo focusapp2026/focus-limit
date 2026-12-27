@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shorts_guard/models/short_platform.dart';
+import 'package:shorts_guard/models/daily_usage.dart';
 import 'package:shorts_guard/services/daily_limit_store.dart';
 
 void main() {
@@ -8,6 +9,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    DailyLimitStore.instance.setUid(null);
   });
 
   test('يبلغ عن القفل عند الفيديو الذي يتجاوز الحد فقط', () async {
@@ -28,6 +30,19 @@ void main() {
     final third = await store.recordView(ShortPlatform.youtubeLong);
     expect(third.outcome, ViewOutcome.limitReached);
     expect(third.usage.countFor(ShortPlatform.youtubeLong), 2);
+  });
+
+  test('مزامنة المحاولات المحظورة تستورد العدد الأصلي كاملاً', () async {
+    final store = DailyLimitStore.instance;
+    await store.syncFromNative({
+      'dayKey': DailyUsage.todayKey(),
+      'counts': {'tiktok': 3},
+      'blockedAttempts': 4,
+    });
+
+    final usage = await store.loadUsage();
+    expect(usage.countFor(ShortPlatform.tiktok), 3);
+    expect(usage.blockedAttempts, 4);
   });
 
   test('كل محاولة محظورة تزيد الوقت المكتسب', () async {
