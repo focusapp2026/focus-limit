@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
 import '../models/daily_usage.dart';
@@ -170,11 +170,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   platform: platform,
                   usage: usage,
                   onOpen: () async {
+                    final messenger = ScaffoldMessenger.of(context);
                     final opened = await NativeGuard.openPlatform(
                       platform.androidPackage,
                     );
-                    if (!opened && mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
+                    if (!opened && messenger.mounted) {
+                      messenger.showSnackBar(
                         const SnackBar(
                           content: Text('التطبيق غير مثبت أو تعذر فتحه.'),
                         ),
