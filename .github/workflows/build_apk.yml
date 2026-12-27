@@ -130,8 +130,59 @@ jobs:
         run: |
           sed -i 's/gradle-8\.12-all\.zip/gradle-9.3.1-all.zip/g; s/gradle-8\.12-bin\.zip/gradle-9.3.1-bin.zip/g' android/gradle/wrapper/gradle-wrapper.properties
           sed -i 's/8\.7\.3/9.1.1/g' android/settings.gradle* android/build.gradle* 2>/dev/null || true
-          echo "android.newDsl=false" >> android/gradle.properties
-          sed -i 's/kotlinOptions {/compilerOptions {/g; s/jvmTarget = JavaVersion\.VERSION_11\.toString()/jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)/g' android/app/build.gradle.kts
+          APP_ID=$(grep -oP 'applicationId\s*=\s*"\K[^"]+' android/app/build.gradle.kts | head -n 1)
+          [ -z "$APP_ID" ] && APP_ID="com.example.shorts_guard"
+          cat <<EOF > android/app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("kotlin-android")
+              id("dev.flutter.flutter-gradle-plugin")
+          }
+
+          android {
+              namespace = "$APP_ID"
+              compileSdk = flutter.compileSdkVersion
+              ndkVersion = flutter.ndkVersion
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_11
+                  targetCompatibility = JavaVersion.VERSION_11
+              }
+
+              defaultConfig {
+                  applicationId = "$APP_ID"
+                  minSdk = flutter.minSdkVersion
+                  targetSdk = flutter.targetSdkVersion
+                  versionCode = flutter.versionCode
+                  versionName = flutter.versionName
+              }
+
+              signingConfigs {
+                  create("release") {
+                      storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH") ?: "upload-keystore.jks")
+                      storePassword = System.getenv("ANDROID_STORE_PASSWORD") ?: ""
+                      keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: ""
+                      keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: ""
+                  }
+              }
+
+              buildTypes {
+                  release {
+                      signingConfig = signingConfigs.getByName("release")
+                  }
+              }
+          }
+
+          kotlin {
+              compilerOptions {
+                  jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+              }
+          }
+
+          flutter {
+              source = "../.."
+          }
+          EOF
           flutter pub get
           flutter build appbundle --release
 
