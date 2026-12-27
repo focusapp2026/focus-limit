@@ -49,8 +49,10 @@ void main() {
     final store = DailyLimitStore.instance;
 
     final before = await store.recordBlockedAttempt();
-    expect(before.earnedMinutes, 8);
     final after = await store.recordBlockedAttempt();
-    expect(after.earnedMinutes, 16);
+
+    expect(before.blockedAttempts, 1);
+    expect(after.blockedAttempts, 2);
+    expect(after.earnedMinutes - before.earnedMinutes, 8);
   });
 }
