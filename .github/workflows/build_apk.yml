@@ -1,4 +1,4 @@
-name: Build PYM Android APK
+name: Build PYM PlayStore Release
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Prepare and Fix PYM Project
+      - name: Prepare Release Project & Keystore
         run: |
           cd shorts_guard
           sed -i '/_accessibilitySubscription/d' lib/screens/home_screen.dart
@@ -27,12 +27,13 @@ jobs:
           cp android/app/src/main/AndroidManifest.xml /tmp/pym_backup/ 2>/dev/null || true
 
           rm -rf android
-          flutter create --platforms=android .
+          flutter create --org com.alphaking --project-name shorts_guard --platforms=android .
 
-          cp google-services.json android/app/ 2>/dev/null || true
           cp -r /tmp/pym_backup/xml android/app/src/main/res/ 2>/dev/null || true
           cp /tmp/pym_backup/AndroidManifest.xml android/app/src/main/ 2>/dev/null || true
           sed -i 's/android:label="[^"]*"/android:label="PYM"/g' android/app/src/main/AndroidManifest.xml
+          sed -i 's/com\.example\.shorts_guard/com.alphaking.pym/g' android/app/src/main/AndroidManifest.xml
+          sed -i 's/applicationId = "com\.alphaking\.shorts_guard"/applicationId = "com.alphaking.pym"/g' android/app/build.gradle.kts
 
           mkdir -p android/app/src/main/res/values
           cat << 'EOF' > android/app/src/main/res/values/strings.xml
@@ -43,9 +44,9 @@ jobs:
           </resources>
           EOF
 
-          mkdir -p android/app/src/main/kotlin/com/example/shorts_guard
-          cat << 'EOF' > android/app/src/main/kotlin/com/example/shorts_guard/PymGuardService.kt
-          package com.example.shorts_guard
+          mkdir -p android/app/src/main/kotlin/com/alphaking/pym
+          cat << 'EOF' > android/app/src/main/kotlin/com/alphaking/pym/PymGuardService.kt
+          package com.alphaking.pym
 
           import android.accessibilityservice.AccessibilityService
           import android.view.accessibility.AccessibilityEvent
@@ -66,6 +67,43 @@ jobs:
           }
           EOF
 
+          keytool -genkey -v -keystore android/app/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload -storepass pym2026pass -keypass pym2026pass -dname "CN=AlphaKing, OU=PYM, O=AlphaKing, L=City, S=State, C=IL"
+
+          cat << 'EOF' > android/key.properties
+          storePassword=pym2026pass
+          keyPassword=pym2026pass
+          keyAlias=upload
+          storeFile=upload-keystore.jks
+          EOF
+
+          cat << 'EOF' >> android/app/build.gradle.kts
+
+          import java.util.Properties
+          import java.io.FileInputStream
+
+          val keystoreProperties = Properties()
+          val keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+          }
+
+          android {
+              signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProperties.getProperty("keyAlias")
+                      keyPassword = keystoreProperties.getProperty("keyPassword")
+                      storeFile = file(keystoreProperties.getProperty("storeFile"))
+                      storePassword = keystoreProperties.getProperty("storePassword")
+                  }
+              }
+              buildTypes {
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("release")
+                  }
+              }
+          }
+          EOF
+
           pip3 install Pillow
           python3 -c "
           import glob
@@ -79,14 +117,16 @@ jobs:
               green_img.save(path)
           "
 
-      - name: Build Debug APK
+      - name: Build Signed App Bundle (AAB)
         run: |
           cd shorts_guard
           flutter pub get
-          flutter build apk --debug
+          flutter build appbundle --release
 
-      - name: Upload APK
+      - name: Upload PlayStore Bundle & Keystore
         uses: actions/upload-artifact@v4
         with:
-          name: PYM-App-Debug
-          path: shorts_guard/build/app/outputs/flutter-apk/app-debug.apk
+          name: PYM-PlayStore-Bundle
+          path: |
+            shorts_guard/build/app/outputs/bundle/release/app-release.aab
+            shorts_guard/android/app/upload-keystore.jks
