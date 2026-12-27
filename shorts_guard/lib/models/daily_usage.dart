@@ -54,6 +54,12 @@ class DailyUsage {
     blockedAttempts: blockedAttempts + 1,
   );
 
+  DailyUsage setBlockedAttempts(int value) => DailyUsage(
+    dayKey: dayKey,
+    counts: counts,
+    blockedAttempts: value < 0 ? 0 : value,
+  );
+
   DailyUsage setCount(ShortPlatform platform, int value) => DailyUsage(
     dayKey: dayKey,
     counts: {...counts, platform.name: value},
