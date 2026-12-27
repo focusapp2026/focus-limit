@@ -1,51 +1,66 @@
 package com.example.shortsguard
 
 import android.accessibilityservice.AccessibilityService
-import android.content.Intent
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
-import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.MethodChannel
+import android.view.accessibility.AccessibilityNodeInfo
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 class PymGuardService : AccessibilityService() {
-
     companion object {
-        const val CHANNEL = "pym/native_guard"
-        const val STATE_EVENT = "pym/native_guard_state"
         const val PREFS_NAME = "pym_guard"
         const val KEY_DAY = "dayKey"
         const val KEY_COUNTS = "counts"
         const val KEY_BLOCKED = "blockedAttempts"
         const val KEY_LOCK_PREFIX = "locked_"
-
+        private const val EVENT_DEBOUNCE_MS = 700L
+        private const val MAX_NODES_TO_INSPECT = 150
         var instance: PymGuardService? = null
             private set
     }
 
-    private var todayKey: String = ""
-    private var counts: MutableMap<String, Int> = mutableMapOf()
-    private var blockedAttempts: Int = 0
-    private var lastVideoId: String? = null
-
+    private var todayKey = ""
+    private val counts = mutableMapOf<String, Int>()
+    private var blockedAttempts = 0
+    private val lastEventAt = mutableMapOf<String, Long>()
     private val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
         resetIfNewDay()
+        loadPersistedState()
+        emitCurrentState()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
+        if (event == null || event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED) return
         resetIfNewDay()
-
         val packageName = event.packageName?.toString() ?: return
-        val platform = platformFor(packageName) ?: return
-
-        if (platform.isShortFeed && event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            onShortVideoShown(platform)
+        val platform = when (packageName) {
+            "com.zhiliaoapp.musically", "com.ss.android.ugc.trill" -> "tiktok"
+            "com.instagram.android" -> "instagramReels"
+            "com.google.android.youtube" ->
+                if (isYouTubeShortsScreen()) "youtubeShorts" else "youtubeLong"
+            else -> return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (now - (lastEventAt[platform] ?: 0L) < EVENT_DEBOUNCE_MS) return
+        lastEventAt[platform] = now
+        if (isLocked(platform)) {
+            exitAndLock(platform)
+            return
+        }
+        val nextCount = (counts[platform] ?: 0) + 1
+        counts[platform] = nextCount
+        persist()
+        emitCurrentState()
+        if (nextCount >= limitFor(platform)) {
+            setLocked(platform)
+            exitAndLock(platform)
         }
     }
 
@@ -56,85 +71,84 @@ class PymGuardService : AccessibilityService() {
         super.onDestroy()
     }
 
-    private fun platformFor(packageName: String): String? = when (packageName) {
-        "com.zhiliaoapp.musically", "com.ss.android.ugc.trill" -> "tiktok"
-        "com.instagram.android" -> "instagramReels"
-        "com.google.android.youtube" -> "youtubeShortsOrLong"
-        else -> null
+    fun emitCurrentState() {
+        MainActivity.pushState(
+            mapOf("dayKey" to todayKey, "counts" to counts.toMap(), "blockedAttempts" to blockedAttempts),
+        )
     }
 
-    private fun onShortVideoShown(platformKey: String) {
-        val platform = platformKey.takeIf { it != "youtubeShortsOrLong" } ?: return
-        if (isLocked(platform)) {
-            exitAndLock(platform)
-            return
+    private fun isYouTubeShortsScreen(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val pending = ArrayDeque<AccessibilityNodeInfo>()
+        pending.add(root)
+        var inspected = 0
+        while (pending.isNotEmpty() && inspected < MAX_NODES_TO_INSPECT) {
+            val node = pending.removeFirst()
+            inspected++
+            val marker = listOfNotNull(
+                node.text?.toString(),
+                node.contentDescription?.toString(),
+                node.viewIdResourceName,
+            ).joinToString(" ").lowercase(Locale.ROOT)
+            if (marker.contains("shorts") || marker.contains("reel")) return true
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let(pending::addLast)
+            }
         }
-        val current = counts[platform] ?: 0
-        counts[platform] = current + 1
-        persist()
-        emitState()
-
-        if ((counts[platform] ?: 0) >= limitFor(platform)) {
-            setLocked(platform)
-            exitAndLock(platform)
-        }
+        return false
     }
 
-    private fun limitFor(platform: String): Int = when (platform) {
-        "youtubeLong" -> 2
-        else -> 5
-    }
+    private fun limitFor(platform: String): Int = if (platform == "youtubeLong") 2 else 5
 
     private fun isLocked(platform: String): Boolean =
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .getBoolean(KEY_LOCK_PREFIX + platform, false)
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean(KEY_LOCK_PREFIX + platform, false)
 
     private fun setLocked(platform: String) {
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_LOCK_PREFIX + platform, true)
-            .apply()
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+            .putBoolean(KEY_LOCK_PREFIX + platform, true).apply()
     }
 
     private fun exitAndLock(platform: String) {
         blockedAttempts += 1
         persist()
         performGlobalAction(GLOBAL_ACTION_HOME)
-        emitState()
+        emitCurrentState()
+    }
+
+    private fun loadPersistedState() {
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        counts.clear()
+        try {
+            val stored = JSONObject(prefs.getString(KEY_COUNTS, "{}") ?: "{}")
+            for (platform in listOf("tiktok", "instagramReels", "youtubeShorts", "youtubeLong")) {
+                if (stored.has(platform)) counts[platform] = stored.optInt(platform, 0)
+            }
+        } catch (_: Exception) {
+            counts.clear()
+        }
+        blockedAttempts = prefs.getInt(KEY_BLOCKED, 0)
     }
 
     private fun persist() {
-        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        val countsJson = counts.entries.joinToString(",", "{", "}") { entry ->
-            "\"${entry.key}\":${entry.value}"
-        }
-        prefs.edit()
+        val storedCounts = JSONObject()
+        counts.forEach { (platform, count) -> storedCounts.put(platform, count) }
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
             .putString(KEY_DAY, todayKey)
-            .putString(KEY_COUNTS, countsJson)
-            .putInt(KEY_BLOCKED, blockedAttempts)
-            .apply()
+            .putString(KEY_COUNTS, storedCounts.toString())
+            .putInt(KEY_BLOCKED, blockedAttempts).apply()
     }
 
     private fun resetIfNewDay() {
         val key = dayFormat.format(Date())
         if (key == todayKey) return
         todayKey = key
-        counts = mutableMapOf()
+        counts.clear()
         blockedAttempts = 0
-        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        val editor = prefs.edit()
+        lastEventAt.clear()
+        val editor = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
         for (platform in listOf("tiktok", "instagramReels", "youtubeShorts", "youtubeLong")) {
             editor.putBoolean(KEY_LOCK_PREFIX + platform, false)
         }
         editor.putString(KEY_DAY, key).putString(KEY_COUNTS, "{}").putInt(KEY_BLOCKED, 0).apply()
-    }
-
-    private fun emitState() {
-        val payload = mapOf(
-            "dayKey" to todayKey,
-            "counts" to counts.toMap(),
-            "blockedAttempts" to blockedAttempts,
-        )
-        MainActivity.pushState(payload)
     }
 }
