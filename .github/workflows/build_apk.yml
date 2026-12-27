@@ -129,6 +129,7 @@ jobs:
         working-directory: shorts_guard
         run: |
           sed -i 's/gradle-8\.12-all\.zip/gradle-9.3.1-all.zip/g; s/gradle-8\.12-bin\.zip/gradle-9.3.1-bin.zip/g' android/gradle/wrapper/gradle-wrapper.properties
+          sed -i 's/8\.7\.3/9.1.1/g' android/settings.gradle* android/build.gradle* 2>/dev/null || true
           flutter pub get
           flutter build appbundle --release
 
