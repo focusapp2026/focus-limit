@@ -30,6 +30,7 @@ jobs:
       - name: Build installable PYM APK
         working-directory: shorts_guard
         run: |
+          chmod +x android/gradlew
           cat <<'EOF' > android/app/build.gradle.kts
           plugins {
               id("com.android.application")
