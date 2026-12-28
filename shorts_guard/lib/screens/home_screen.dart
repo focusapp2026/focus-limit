@@ -131,7 +131,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('قفل أخضر')),
+      appBar: AppBar(title: const Text('PYM')),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _refreshUsage,
@@ -161,7 +161,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
               const SizedBox(height: 6),
               const Text(
-                'افتح المنصة من هنا، وسيتابع قفل أخضر عدد الفيديوهات المسموح بها.',
+                'افتح المنصة من هنا، وسيتابع PYM عدد الفيديوهات المسموح بها.',
                 style: TextStyle(color: Color(0xFF68736D), height: 1.5),
               ),
               const SizedBox(height: 18),
