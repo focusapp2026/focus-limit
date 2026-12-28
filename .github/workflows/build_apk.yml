@@ -1,4 +1,4 @@
-name: Build Green Lock Android APK
+name: Build PYM Android APK
 
 on:
   workflow_dispatch:
@@ -47,7 +47,7 @@ jobs:
           flutter analyze
           flutter test
 
-      - name: Build signed Green Lock APK
+      - name: Build signed PYM APK
         working-directory: shorts_guard
         run: |
           cat <<'EOF' > android/app/build.gradle.kts
@@ -99,9 +99,9 @@ jobs:
           EOF
           flutter build apk --release
 
-      - name: Upload Green Lock APK
+      - name: Upload PYM APK
         uses: actions/upload-artifact@v4
         with:
-          name: Green-Lock-APK
+          name: PYM-APK
           path: shorts_guard/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
