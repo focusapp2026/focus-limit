@@ -25,66 +25,29 @@ class EarnedTimeCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'الوقت الذي كسبته اليوم',
-            style: TextStyle(
-              color: Color(0xFFE2F4E8),
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-            ),
+            'الوقت الذي استعدته اليوم',
+            style: TextStyle(color: Color(0xFFE2F4E8), fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(
-                '${earned ~/ 60}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 44,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.5,
-                ),
-              ),
+              Text('${earned ~/ 60}', style: const TextStyle(color: Colors.white, fontSize: 44, fontWeight: FontWeight.w900)),
               const SizedBox(width: 6),
-              const Text(
-                'ساعة',
-                style: TextStyle(
-                  color: Color(0xFFBCE4C7),
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              const Text('ساعة', style: TextStyle(color: Color(0xFFBCE4C7), fontSize: 15, fontWeight: FontWeight.w700)),
               const SizedBox(width: 16),
-              Text(
-                '${earned % 60}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 44,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.5,
-                ),
-              ),
+              Text('${earned % 60}', style: const TextStyle(color: Colors.white, fontSize: 44, fontWeight: FontWeight.w900)),
               const SizedBox(width: 6),
-              const Text(
-                'دقيقة',
-                style: TextStyle(
-                  color: Color(0xFFBCE4C7),
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              const Text('دقيقة', style: TextStyle(color: Color(0xFFBCE4C7), fontSize: 15, fontWeight: FontWeight.w700)),
             ],
           ),
           const SizedBox(height: 10),
           Text(
             usage.blockedAttempts == 0
-                ? 'كل محاولة فتح محظورة تمنحك 8 دقائق إضافية.'
-                : 'منعت ${usage.blockedAttempts} محاولة فتح محظورة حتى الآن.',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.82),
-              fontSize: 12,
-            ),
+                ? 'كل محاولة تجاوز محظورة تمنحك 8 دقائق مستعادة.'
+                : 'استعدت ${usage.earnedMinutes} دقيقة بعد منع ${usage.blockedAttempts} محاولة.',
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.82), fontSize: 12),
           ),
         ],
       ),
