@@ -91,7 +91,7 @@ class _AuthGateState extends State<AuthGate> {
                   child: const Icon(Icons.lock_rounded, color: Colors.white, size: 32),
                 ),
                 const SizedBox(height: 18),
-                const Text('قفل أخضر', textAlign: TextAlign.center, style: TextStyle(color: PymColors.ink, fontSize: 28, fontWeight: FontWeight.w900)),
+                const Text('PYM', textAlign: TextAlign.center, style: TextStyle(color: PymColors.ink, fontSize: 28, fontWeight: FontWeight.w900)),
                 const Text('فيديو أقل. وقت أكثر لك.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF7C867F), fontSize: 13)),
                 const SizedBox(height: 30),
                 TextField(
