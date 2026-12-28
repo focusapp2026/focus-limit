@@ -18,7 +18,7 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.35.7'
 
       - name: Install Flutter dependencies and verify Dart
         working-directory: shorts_guard
@@ -72,7 +72,7 @@ jobs:
               source = "../.."
           }
           EOF
-          flutter build apk --release --android-skip-build-dependency-validation
+          flutter build apk --release
 
       - name: Upload PYM APK
         uses: actions/upload-artifact@v4
