@@ -131,7 +131,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('PYM')),
+      appBar: AppBar(title: const Text('قفل أخضر')),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _refreshUsage,
@@ -161,7 +161,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
               const SizedBox(height: 6),
               const Text(
-                'افتح التطبيق من هاتفك وستُحتسب الفيديوهات تلقائيًا من الحد اليومي.',
+                'افتح المنصة من هنا، وسيتابع قفل أخضر عدد الفيديوهات المسموح بها.',
                 style: TextStyle(color: Color(0xFF68736D), height: 1.5),
               ),
               const SizedBox(height: 18),
@@ -188,7 +188,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ],
               const SizedBox(height: 12),
               const Text(
-                'تُحفظ أرقامك في حسابك السحابي، ويتجدد الحد عند منتصف الليل.',
+                'تُحفظ أرقامك على الهاتف وتُزامن مع حسابك، ويتجدد الحد عند منتصف الليل.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Color(0xFF7C867F),
