@@ -18,7 +18,7 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.35.7'
+          channel: stable
 
       - name: Install Flutter dependencies and verify Dart
         working-directory: shorts_guard
@@ -27,10 +27,15 @@ jobs:
           flutter analyze
           flutter test
 
+      - name: Generate missing Android wrapper files
+        working-directory: shorts_guard
+        run: flutter create --platforms=android .
+
       - name: Build installable PYM APK
         working-directory: shorts_guard
         run: |
-          chmod +x android/gradlew
+          sed -i 's/gradle-8\.12-all\.zip/gradle-9.3.1-all.zip/g; s/gradle-8\.12-bin\.zip/gradle-9.3.1-bin.zip/g' android/gradle/wrapper/gradle-wrapper.properties
+          sed -i 's/8\.7\.3/9.1.1/g' android/settings.gradle* android/build.gradle* 2>/dev/null || true
           cat <<'EOF' > android/app/build.gradle.kts
           plugins {
               id("com.android.application")
@@ -55,8 +60,6 @@ jobs:
               }
               buildTypes {
                   release {
-                      // Use Android's generated debug key so the APK installs directly
-                      // without requiring private keystore files or GitHub secrets.
                       signingConfig = signingConfigs.getByName("debug")
                       isMinifyEnabled = false
                       isShrinkResources = false
