@@ -22,7 +22,7 @@ class PymApp extends StatelessWidget {
     );
 
     return MaterialApp(
-      title: 'قفل أخضر',
+      title: 'PYM',
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar'),
       theme: ThemeData(
