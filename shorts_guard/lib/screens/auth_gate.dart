@@ -45,7 +45,7 @@ class _AuthGateState extends State<AuthGate> {
     } on FirebaseAuthException catch (error) {
       if (!mounted) return;
       setState(() {
-         _error = '${_messageFor(error.code)} (${error.code}: ${error.message ?? ""})';
+        _error = '${_messageFor(error.code)} (${error.code}: ${error.message ?? ""})';
         _isBusy = false;
       });
       return;
@@ -87,81 +87,43 @@ class _AuthGateState extends State<AuthGate> {
                   width: 64,
                   height: 64,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: PymColors.forest,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Icon(Icons.spa_outlined, color: Colors.white),
+                  decoration: BoxDecoration(color: PymColors.forest, borderRadius: BorderRadius.circular(20)),
+                  child: const Icon(Icons.lock_rounded, color: Colors.white, size: 32),
                 ),
                 const SizedBox(height: 18),
-                const Text(
-                  'PYM',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: PymColors.ink,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const Text(
-                  'فيديو أقل. وقت أكثر لك.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFF7C867F), fontSize: 13),
-                ),
+                const Text('قفل أخضر', textAlign: TextAlign.center, style: TextStyle(color: PymColors.ink, fontSize: 28, fontWeight: FontWeight.w900)),
+                const Text('فيديو أقل. وقت أكثر لك.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF7C867F), fontSize: 13)),
                 const SizedBox(height: 30),
                 TextField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   textDirection: TextDirection.ltr,
-                  decoration: const InputDecoration(
-                    labelText: 'البريد الإلكتروني',
-                    prefixIcon: Icon(Icons.mail_outline_rounded),
-                  ),
+                  decoration: const InputDecoration(labelText: 'البريد الإلكتروني', prefixIcon: Icon(Icons.mail_outline_rounded)),
                 ),
                 const SizedBox(height: 14),
                 TextField(
                   controller: _passwordController,
                   obscureText: true,
                   onSubmitted: (_) => _submit(),
-                  decoration: const InputDecoration(
-                    labelText: 'كلمة المرور',
-                    prefixIcon: Icon(Icons.lock_outline_rounded),
-                  ),
+                  decoration: const InputDecoration(labelText: 'كلمة المرور', prefixIcon: Icon(Icons.lock_outline_rounded)),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 14),
-                  Text(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Color(0xFF9B443B),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF9B443B), fontWeight: FontWeight.w600)),
                 ],
                 const SizedBox(height: 22),
                 FilledButton(
                   onPressed: _isBusy ? null : _submit,
                   child: _isBusy
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                       : Text(_isCreating ? 'إنشاء حساب' : 'تسجيل الدخول'),
                 ),
                 TextButton(
-                  onPressed: _isBusy
-                      ? null
-                      : () => setState(() {
-                          _isCreating = !_isCreating;
-                          _error = null;
-                        }),
-                  child: Text(
-                    _isCreating
-                        ? 'لدي حساب بالفعل. تسجيل الدخول'
-                        : 'ليس لدي حساب. إنشاء حساب جديد',
-                  ),
+                  onPressed: _isBusy ? null : () => setState(() {
+                    _isCreating = !_isCreating;
+                    _error = null;
+                  }),
+                  child: Text(_isCreating ? 'لدي حساب بالفعل. تسجيل الدخول' : 'ليس لدي حساب. إنشاء حساب جديد'),
                 ),
               ],
             ),
