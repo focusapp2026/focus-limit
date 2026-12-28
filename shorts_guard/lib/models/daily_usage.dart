@@ -36,15 +36,12 @@ class DailyUsage {
     (total, platform) => total + countFor(platform) * platform.estimatedMinutes,
   );
 
-  int get earnedMinutes =>
-      blockedAttempts * 8 + (90 - estimatedWatchedMinutes).clamp(0, 90);
+  // Credit is earned only when the guard actually blocks an over-limit attempt.
+  int get earnedMinutes => blockedAttempts * 8;
 
   DailyUsage withView(ShortPlatform platform) => DailyUsage(
     dayKey: dayKey,
-    counts: {
-      ...counts,
-      platform.name: countFor(platform) + 1,
-    },
+    counts: {...counts, platform.name: countFor(platform) + 1},
     blockedAttempts: blockedAttempts,
   );
 
@@ -62,29 +59,22 @@ class DailyUsage {
 
   DailyUsage setCount(ShortPlatform platform, int value) => DailyUsage(
     dayKey: dayKey,
-    counts: {
-      ...counts,
-      platform.name: value.clamp(0, platform.dailyLimit).toInt(),
-    },
+    counts: {...counts, platform.name: value.clamp(0, platform.dailyLimit).toInt()},
     blockedAttempts: blockedAttempts,
   );
 
   DailyUsage merge(DailyUsage other) {
     final mergedCounts = <String, int>{
       for (final platform in ShortPlatform.values)
-        platform.name: countFor(platform)
-            .clamp(0, platform.dailyLimit)
-            .toInt() >= other.countFor(platform)
-                .clamp(0, platform.dailyLimit)
-                .toInt()
+        platform.name: countFor(platform).clamp(0, platform.dailyLimit).toInt() >=
+                other.countFor(platform).clamp(0, platform.dailyLimit).toInt()
             ? countFor(platform).clamp(0, platform.dailyLimit).toInt()
             : other.countFor(platform).clamp(0, platform.dailyLimit).toInt(),
     };
     return DailyUsage(
       dayKey: dayKey,
       counts: mergedCounts,
-      blockedAttempts:
-          blockedAttempts > other.blockedAttempts
+      blockedAttempts: blockedAttempts > other.blockedAttempts
           ? blockedAttempts
           : other.blockedAttempts,
     );
